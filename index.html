@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>SGDF Grasse 2 – Référencement des lieux</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Leaflet (carte) -->
+  https://unpkg.com/leaflet@1.9.4/dist/leaflet.css
+  <script
+    defer
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  #e6edf3;
+      --muted: #a8b3bf;
+      --primary: #2ea043;
+      --primary-2: #238636;
+      --danger: #f85149;
+      --warning: #d29922;
+      --accent: #58a6ff;
+      --border: #30363d;
+      --chip: #202833;
+      --reserved: #f85149;
+      --available: #2ea043;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 100vh;
+    }
+
+    header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 10;
+    }
+    header h1 {
+      font-size: 18px; margin: 0; letter-spacing: .3px;
+    }
+    .admin-toggle {
+      margin-left: auto; display: flex; align-items: center; gap: 8px;
+      color: var(--muted); font-size: 14px;
+    }
+    .admin-toggle input { transform: translateY(1px); }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 0;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      aside { order: 2; }
+    }
+
+    #map { width: 100%; height: calc(100vh - 60px); }
+    @media (max-width: 900px) {
+      #map { height: 48vh; }
+    }
+
+    aside {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      min-height: 0; display: grid; grid-template-rows: auto auto 1fr auto;
+    }
+    .toolbar {
+      display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border);
+    }
+    .toolbar input[type="search"], .toolbar select, .toolbar input[type="date"] {
+      width: 100%; padding: 10px 12px; background: var(--panel-2);
+      color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+    }
+    .toolbar .date-filter { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; color: var(--muted); }
+
+    .list {
+      padding: 8px; overflow: auto;
+    }
+    .card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin: 8px 2px; display: grid; gap: 8px;
+    }
+    .card h3 { margin: 0; font-size: 16px; }
+    .meta { color: var(--muted); font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      background: var(--chip); border: 1px solid var(--border); padding: 2px 8px;
+      border-radius: 999px; font-size: 12px; color: var(--muted);
+    }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot.available { background: var(--available); }
+    .dot.reserved { background: var(--reserved); }
+
+    .actions {
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    button, .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); padding: 8px 12px; border-radius: 8px; cursor: pointer;
+    }
+    button.primary { background: var(--primary); border-color: transparent; }
+    button.primary:hover { background: var(--primary-2); }
+    button.danger { background: var(--danger); border-color: transparent; }
+    button.ghost { background: transparent; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+
+    .footer-bar {
+      display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); background: var(--panel);
+      position: sticky; bottom: 0;
+    }
+    .footer-bar button { flex: 1; }
+
+    /* Drawer détail lieu */
+    .drawer {
+      position: fixed; inset: auto 0 0 0; max-height: 82vh; background: var(--panel);
+      border-top: 1px solid var(--border); transform: translateY(100%); transition: transform .25s ease;
+      box-shadow: 0 -10px 30px rgba(0,0,0,.4); z-index: 30;
+    }
+    .drawer.open { transform: translateY(0); }
+    .drawer .wrap { padding: 14px; max-width: 980px; margin: 0 auto; }
+    .drawer header { position: sticky; top: 0; border-bottom: 1px solid var(--border); }
+    .drawer h2 { margin: 10px 0; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+    label { font-size: 13px; color: var(--muted); }
+    input[type="text"], input[type="date"], input[type="number"], textarea, select {
+      width: 100%; padding: 10px 12px; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+    }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .divider { height: 1px; background: var(--border); margin: 12px 0; opacity: .7; }
+
+    /* Modal simple */
+    .modal {
+      position: fixed; inset: 0; display: none; place-items: center; background: rgba(0,0,0,.5); z-index: 40;
+    }
+    .modal.open { display: grid; }
+    .modal .box {
+      width: min(680px, 92vw);
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+
+    .pending { border-left: 3px solid var(--warning); }
+    .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>SGDF Grasse 2 · Référencement des lieux</h1>
+    <div class="admin-toggle">
+      <input id="adminMode" type="checkbox" />
+      <label for="adminMode">Mode administrateur</label>
+    </div>
+  </header>
+
+  <main>
+    <section id="map"></section>
+
+    <aside>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Rechercher un lieu..." />
+        <select id="category">
+          <option value="">Toutes catégories</option>
+          <option>Terrain</option>
+          <option>Gîte</option>
+          <option>Forêt</option>
+          <option>Mer</option>
+          <option>Montagne</option>
+          <option>Autre</option>
+        </select>
+        <div class="date-filter">
+          <span class="small">Disponibilité le</span>
+          <input id="filterDate" type="date" />
+          <button id="clearDate" class="btn">Effacer</button>
+        </div>
+      </div>
+
+      <div class="list" id="placeList"></div>
+
+      <div class="footer-bar">
+        <button id="addPlaceBtn" class="primary">➕ Proposer un lieu</button>
+        <button id="exportBtn" class="">Exporter</button>
+        <button id="importBtn" class="">Importer</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal ajout lieu -->
+  <div class="modal" id="addModal">
+    <div class="box">
+      <h3>Proposer un nouveau lieu</h3>
+      <p class="small muted">Clique sur la carte (mode “Sélection”) pour récupérer latitude/longitude, ou saisis-les.</p>
+      <div class="grid2">
+        <div>
+          <label>Nom</label>
+          <input id="p_name" type="text" placeholder="Ex: Base nature de Grasse" />
+        </div>
+        <div>
+          <label>Catégorie</label>
+          <select id="p_cat">
+            <option>Terrain</option><option>Gîte</option><option>Forêt</option>
+            <option>Mer</option><option>Montagne</option><option>Autre</option>
+          </select>
+        </div>
+        <div>
+          <label>Latitude</label>
+          <input id="p_lat" type="number" step="any" placeholder="43.6" />
+        </div>
+        <div>
+          <label>Longitude</label>
+          <input id="p_lng" type="number" step="any" placeholder="6.9" />
+        </div>
+        <div>
+          <label>Contact (tel/email)</label>
+          <input id="p_contact" type="text" placeholder="contact@exemple.fr / 06..." />
+        </div>
+        <div>
+          <label>Lien (site/réservation)</label>
+          <input id="p_url" type="text" placeholder="https://..." />
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>Description</label>
+        <textarea id="p_desc" placeholder="Accès, eau, sanitaires, feu, stationnement, etc."></textarea>
+      </div>
+      <div class="divider"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button id="selectOnMap" class="">🧭 Sélection sur la carte</button>
+        <div class="muted small" id="pickHint" style="display:none">Cliquez sur la carte pour définir la position…</div>
+        <div style="flex:1"></div>
+        <button id="cancelAdd" class="ghost">Annuler</button>
+        <button id="submitAdd" class="primary">Soumettre</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tiroir détail -->
+  <div class="drawer" id="drawer">
+    <div class="wrap">
+      <div style="display:flex; align-items:center; gap:8px; justify-content:space-between">
+        <h2 id="d_name">Nom du lieu</h2>
+        <button id="closeDrawer" class="ghost">Fermer ✕</button>
+      </div>
+
+      <div class="chips" id="d_chips"></div>
+      <div class="meta" id="d_meta"></div>
+      <p id="d_desc" class="muted"></p>
+
+      <div class="divider"></div>
+
+      <div class="grid2">
+        <div>
+          <h3>Réservations</h3>
+          <div class="small muted">Indiquez les dates réservées pour éviter les doublons entre chefs.</div>
+          <div style="display:flex; gap:8px; margin-top:10px">
+            <input id="r_date" type="date" />
+            <button id="r_add" class="primary">Réserver</button>
+          </div>
+          <ul id="r_list" class="small" style="padding-left:18px; margin-top:8px"></ul>
+        </div>
+        <div>
+          <h3>Commentaires</h3>
+          <div style="display:flex; gap:8px; margin-bottom:8px">
+            <input id="c_author" type="text" placeholder="Votre nom (facultatif)" />
+          </div>
+          <div style="display:flex; gap:8px">
+            <input id="c_text" type="text" placeholder="Laissez un commentaire…" />
+            <button id="c_add" class="">Publier</button>
+          </div>
+          <div id="c_list" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button id="gotoBtn" class="">📍 Centrer sur la carte</button>
+        <a id="navBtn" class="btn" target="_blank" rel="noopener">🗺️ Ouvrir dans Google Maps</a>
+        <div style="flex:1"></div>
+        <button id="deletePlace" class="danger" style="display:none">Supprimer le lieu</button>
+      </div>
+    </div>
+  </div>
+
+  <input id="fileInput" type="file" accept="application/json" style="display:none" />
+
+  <script>
+    // =========================
+    // Données & stockage local
+    // =========================
+    const KEY_PLACES = 'sgdf_places_v1';
+    const KEY_PENDING = 'sgdf_pending_v1';
+    const places = load(KEY_PLACES, []);
+    const pending = load(KEY_PENDING, []);
+    let admin = false;
+
+    function save(key, data){ localStorage.setItem(key, JSON.stringify(data)); }
+    function load(key, fallback){ try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+
+    function uid(){ return 'p_' + Math.random().toString(36).slice(2,9) + Date.now().toString(36); }
+
+    function getReservations(id){ return load('sgdf_res_'+id, []); }
+    function setReservations(id, arr){ save('sgdf_res_'+id, arr); }
+    function getComments(id){ return load('sgdf_cmt_'+id, []); }
+    function setComments(id, arr){ save('sgdf_cmt_'+id, arr); }
+
+    // =========================
+    // Carte Leaflet
+    // =========================
+    let map, markers = {}, pickMode = false, pickHandler = null;
+
+    function initMap(){
+      map = L.map('map').setView([43.658, 6.924], 10); // Autour de Grasse
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      map.on('click', (e) => {
+        if(pickMode && pickHandler){
+          pickHandler(e.latlng);
+        }
+      });
+
+      refreshMarkers();
+    }
+
+    function refreshMarkers(){
+      // Supprimer anciens
+      Object.values(markers).forEach(m => map.removeLayer(m));
+      markers = {};
+
+      const theDate = document.getElementById('filterDate').value || null;
+      const query = document.getElementById('search').value.trim().toLowerCase();
+      const category = document.getElementById('category').value;
+
+      const data = (admin ? [...pending.map(p => ({...p, _pending:true})), ...places] : places);
+
+      data.forEach(p => {
+        // Filtrage
+        const text = (p.name + ' ' + (p.desc||'') + ' ' + (p.category||'')).toLowerCase();
+        if (query && !text.includes(query)) return;
+        if (category && p.category !== category) return;
+
+        // Disponibilité
+        const reservedDates = new Set((getReservations(p.id)||[]));
+        const isReserved = theDate ? reservedDates.has(theDate) : false;
+
+        // Marqueur
+        const col = isReserved ? '#f85149' : (p._pending ? '#d29922' : '#2ea043');
+        const icon = L.divIcon({
+          html: `<div style="background:${col}; width:14px; height:14px; border:2px solid white; border-radius:50%"></div>`,
+          className: '', iconSize: [14,14], iconAnchor:[7,7]
+        });
+
+        const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
+        m.on('click', () => openDrawer(p.id, p._pending));
+        markers[p.id] = m;
+      });
+    }
+
+    function flyToPlace(p){
+      map.flyTo([p.lat, p.lng], 14, { duration: 0.7 });
+      const m = markers[p.id];
+      if (m) m.openPopup?.();
+    }
+
+    // =========================
+    // UI liste & interactions
+    // =========================
+    const $list = document.getElementById('placeList');
+    const $search = document.getElementById('search');
+    const $category = document.getElementById('category');
+    const $filterDate = document.getElementById('filterDate');
+    const $clearDate = document.getElementById('clearDate');
+    const $admin = document.getElementById('adminMode');
+
+    $search.addEventListener('input', repaint);
+    $category.addEventListener('change', repaint);
+    $filterDate.addEventListener('change', repaint);
+    $clearDate.addEventListener('click', ()=>{ $filterDate.value=''; repaint(); });
+
+    $admin.addEventListener('change', (e)=>{
+      admin = e.target.checked;
+      repaint();
+    });
+
+    function repaint(){
+      // Liste
+      const theDate = $filterDate.value || null;
+      const query = $search.value.trim().toLowerCase();
+      const category = $category.value;
+
+      const data = admin ? [...pending.map(p => ({...p, _pending:true})), ...places] : places;
+
+      $list.innerHTML = '';
+      let count = 0;
+
+      data.forEach(p => {
+        const text = (p.name + ' ' + (p.desc||'') + ' ' + (p.category||'')).toLowerCase();
+        if (query && !text.includes(query)) return;
+        if (category && p.category !== category) return;
+
+        const res = getReservations(p.id);
+        const isReserved = theDate ? res?.includes(theDate) : false;
+
+        const card = document.createElement('div');
+        card.className = 'card ' + (p._pending ? 'pending' : '');
+        card.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px">
+            <h3>${escapeHTML(p.name)}</h3>
+            <span class="status">
+              <span class="dot ${isReserved ? 'reserved':'available'}"></span>
+              ${isReserved ? 'Réservé' : (p._pending ? 'En attente' : 'Libre')}
+            </span>
+          </div>
+          <div class="chips">
+            <span class="chip">${escapeHTML(p.category || 'Autre')}</span>
+            ${p._pending ? '<span class="chip">Demande</span>' : ''}
+          </div>
+          <div class="meta">
+            <span>Lat: ${p.lat.toFixed(4)}, Lng: ${p.lng.toFixed(4)}</span>
+            ${p.contact ? `<span>Contact: ${escapeHTML(p.contact)}</span>` : ''}
+          </div>
+          ${p.desc ? `<div class="small muted">${escapeHTML(p.desc)}</div>` : ''}
+          <div class="actions">
+            <button data-act="open" class="btn">Détails</button>
+            <button data-act="goto" class="btn">Centrer</button>
+            ${admin && p._pending ? `
+              <button data-act="approve" class="primary">Approuver</button>
+              <button data-act="reject" class="danger">Refuser</button>
+            ` : ''}
+          </div>
+        `;
+        card.querySelectorAll('button').forEach(b=>{
+          b.addEventListener('click', ()=>{
+            const act = b.getAttribute('data-act');
+            if (act==='open') openDrawer(p.id, p._pending);
+            if (act==='goto') flyToPlace(p);
+            if (act==='approve') approvePending(p.id);
+            if (act==='reject') rejectPending(p.id);
+          });
+        });
+
+        $list.appendChild(card);
+        count++;
+      });
+
+      if (count===0){
+        $list.innerHTML = `<div class="empty">Aucun lieu trouvé. Essayez d’élargir la recherche ou la catégorie.</div>`;
+      }
+
+      // Carte
+      refreshMarkers();
+    }
+
+    function approvePending(id){
+      const idx = pending.findIndex(x=>x.id===id);
+      if (idx<0) return;
+      const item = pending.splice(idx,1)[0];
+      delete item._pending;
+      places.push(item);
+      save(KEY_PENDING, pending);
+      save(KEY_PLACES, places);
+      repaint();
+    }
+    function rejectPending(id){
+      const idx = pending.findIndex(x=>x.id===id);
+      if (idx<0) return;
+      pending.splice(idx,1);
+      save(KEY_PENDING, pending);
+      repaint();
+    }
+
+    // =========================
+    // Drawer (détails d’un lieu)
+    // =========================
+    const $drawer = document.getElementById('drawer');
+    const $d_name = document.getElementById('d_name');
+    const $d_meta = document.getElementById('d_meta');
+    const $d_desc = document.getElementById('d_desc');
+    const $d_chips = document.getElementById('d_chips');
+    const $closeDrawer = document.getElementById('closeDrawer');
+    const $r_date = document.getElementById('r_date');
+    const $r_add = document.getElementById('r_add');
+    const $r_list = document.getElementById('r_list');
+    const $c_author = document.getElementById('c_author');
+    const $c_text = document.getElementById('c_text');
+    const $c_add = document.getElementById('c_add');
+    const $c_list = document.getElementById('c_list');
+    const $gotoBtn = document.getElementById('gotoBtn');
+    const $navBtn = document.getElementById('navBtn');
+    const $delBtn = document.getElementById('deletePlace');
+
+    let currentId = null;
+    let currentPending = false;
+
+    function openDrawer(id, isPending){
+      currentId = id; currentPending = !!isPending;
+      const p = (isPending ? pending : places).find(x=>x.id===id);
+      if (!p) return;
+      $d_name.textContent = p.name;
+      $d_chips.innerHTML = `<span class="chip">${escapeHTML(p.category||'Autre')}</span>${isPending?'<span class="chip">En attente</span>':''}`;
+      $d_meta.innerHTML = `
+        <span class="small">Lat: ${p.lat.toFixed(5)}, Lng: ${p.lng.toFixed(5)}</span>
+        ${p.url?`<span class="small">• <a href="${escapeAttr(p.url)}" target="_blank    ${p.contact?`<span class="small">• Contact: ${escapeHTML(p.contact)}</span>`:''}
+      `;
+      $d_desc.textContent = p.desc || '';
+
+      // Réservations
+      renderReservations();
+
+      // Commentaires
+      renderComments();
+
+      // Liens
+      $gotoBtn.onclick = ()=> flyToPlace(p);
+      $navBtn.href = `https://www.google.com/maps?q=${p.lat},${p.lng}`;
+      $delBtn.style.display = admin ? '' : 'none';
+      $delBtn.onclick = ()=>{
+        if (!confirm('Supprimer définitivement ce lieu ?')) return;
+        if (isPending){
+          const i = pending.findIndex(x=>x.id===id); if (i>=0) pending.splice(i,1);
+          save(KEY_PENDING, pending);
+        } else {
+          const i = places.findIndex(x=>x.id===id); if (i>=0) places.splice(i,1);
+          save(KEY_PLACES, places);
+        }
+        $drawer.classList.remove('open');
+        repaint();
+      };
+
+      $drawer.classList.add('open');
+    }
+
+    function renderReservations(){
+      const id = currentId;
+      const res = getReservations(id).sort();
+      $r_list.innerHTML = res.map(d => `<li>${d} <button data-d="${d}" class="btn small">Retirer</button></li>`).join('') || '<div class="small muted">Aucune réservation enregistrée.</div>';
+      $r_list.querySelectorAll('button').forEach(b=>{
+        b.onclick = ()=>{
+          const d = b.getAttribute('data-d');
+          const arr = getReservations(id).filter(x=>x!==d);
+          setReservations(id, arr);
+          renderReservations(); repaint();
+        };
+      });
+      $r_add.onclick = ()=>{
+        const d = $r_date.value;
+        if (!d) return alert('Choisissez une date.');
+        const arr = new Set(getReservations(id));
+        if (arr.has(d)) { alert('Déjà réservé à cette date.'); return; }
+        arr.add(d);
+        setReservations(id, Array.from(arr));
+        renderReservations(); repaint();
+      }
+    }
+
+    function renderComments(){
+      const id = currentId;
+      const cmts = getComments(id);
+      $c_list.innerHTML = '';
+      if (!cmts.length){
+        $c_list.innerHTML = `<div class="small muted">Aucun commentaire pour le moment.</div>`;
+      } else {
+        cmts.slice().reverse().forEach(c=>{
+          const div = document.createElement('div');
+          div.className = 'card';
+          div.innerHTML = `
+            <div class="small muted">${new Date(c.t).toLocaleString()} ${c.a?('• '+escapeHTML(c.a)) : ''}</div>
+            <div>${escapeHTML(c.txt)}</div>
+          `;
+          $c_list.appendChild(div);
+        });
+      }
+      $c_add.onclick = ()=>{
+        const txt = $c_text.value.trim();
+        if (!txt) return;
+        const a = $c_author.value.trim();
+        const cmts2 = getComments(id);
+        cmts2.push({ t: Date.now(), a, txt });
+        setComments(id, cmts2);
+        $c_text.value = '';
+        renderComments();
+      }
+    }
+
+    document.getElementById('closeDrawer').onclick = ()=> $drawer.classList.remove('open');
+
+    // =========================
+    // Ajout d’un lieu (proposition)
+    // =========================
+    const $addBtn = document.getElementById('addPlaceBtn');
+    const $addModal = document.getElementById('addModal');
+    const $cancelAdd = document.getElementById('cancelAdd');
+    const $submitAdd = document.getElementById('submitAdd');
+    const $selectOnMap = document.getElementById('selectOnMap');
+    const $pickHint = document.getElementById('pickHint');
+
+    const $p_name = document.getElementById('p_name');
+    const $p_cat  = document.getElementById('p_cat');
+    const $p_lat  = document.getElementById('p_lat');
+    const $p_lng  = document.getElementById('p_lng');
+    const $p_desc = document.getElementById('p_desc');
+    const $p_contact = document.getElementById('p_contact');
+    const $p_url = document.getElementById('p_url');
+
+    $addBtn.onclick = ()=> { $addModal.classList.add('open'); };
+    $cancelAdd.onclick = ()=> { $addModal.classList.remove('open'); stopPick(); };
+
+    $selectOnMap.onclick = ()=>{
+      pickOnMap((latlng)=>{
+        $p_lat.value = latlng.lat.toFixed(6);
+        $p_lng.value = latlng.lng.toFixed(6);
+        stopPick();
+      });
+    };
+
+    function pickOnMap(cb){
+      pickMode = true; pickHandler = cb;
+      $pickHint.style.display = '';
+      document.getElementById('selectOnMap').disabled = true;
+    }
+    function stopPick(){
+      pickMode = false; pickHandler = null;
+      $pickHint.style.display = 'none';
+      document.getElementById('selectOnMap').disabled = false;
+    }
+
+    $submitAdd.onclick = ()=>{
+      const name = $p_name.value.trim();
+      const cat = $p_cat.value;
+      const lat = parseFloat($p_lat.value);
+      const lng = parseFloat($p_lng.value);
+      const desc = $p_desc.value.trim();
+      const contact = $p_contact.value.trim();
+      const url = $p_url.value.trim();
+
+      if (!name || Number.isNaN(lat) || Number.isNaN(lng)){
+        alert('Veuillez renseigner au minimum: nom, latitude et longitude.');
+        return;
+      }
+      const item = { id: uid(), name, category: cat, lat, lng, desc, contact, url };
+      pending.push(item);
+      save(KEY_PENDING, pending);
+      $addModal.classList.remove('open');
+      stopPick();
+      // reset form
+      [$p_name, $p_desc, $p_contact, $p_url].forEach($=>$.value='');
+      [$p_lat, $p_lng].forEach($=>$.value='');
+      repaint();
+      alert('Lieu soumis. Un administrateur doit l’approuver.');
+    };
+
+    // =========================
+    // Import / Export
+    // =========================
+    document.getElementById('exportBtn').onclick = ()=>{
+      const payload = {
+        version: 1,
+        places, pending
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'sgdf_grasse2_export.json';
+      a.click(); URL.revokeObjectURL(url);
+    };
+    document.getElementById('importBtn').onclick = ()=> document.getElementById('fileInput').click();
+    document.getElementById('fileInput').addEventListener('change', (e)=>{
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        try{
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.places)) { places.splice(0, places.length, ...data.places); save(KEY_PLACES, places); }
+          if (Array.isArray(data.pending)) { pending.splice(0, pending.length, ...data.pending); save(KEY_PENDING, pending); }
+          repaint();
+          alert('Import terminé.');
+        }catch(err){ alert('Fichier invalide.'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // =========================
+    // Utils
+    // =========================
+    function escapeHTML(s){ return (s||'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[c])); }
+    function escapeAttr(s){ return escapeHTML(s); }
+
+    // Démarrage
+    window.addEventListener('load', ()=>{
+      initMap();
+      // Quelques exemples si base vide
+      if (places.length===0 && pending.length===0){
+        const ex = [
+          {id:uid(), name:'Plaine des Maures', category:'Forêt', lat:43.387, lng:6.365, desc:'Belle zone naturelle, attention aux restrictions feu.', contact:'', url:''},
+          {id:uid(), name:'Aire de la Siagne', category:'Terrain', lat:43.642, lng:6.88, desc:'Accès facile, proche de Grasse.', contact:'', url:''},
+        ];
+        places.push(...ex); save(KEY_PLACES, places);
+      }
+      repaint();
+    });
+  </script>
+</body>
